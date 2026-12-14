@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070812"/>
+      <stop offset="0.55" stop-color="#080a18"/>
+      <stop offset="1" stop-color="#05060d"/>
+    </linearGradient>
+    <radialGradient id="violet" cx="0.72" cy="0.18" r="0.62">
+      <stop offset="0" stop-color="#5b2a86" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#2a1445" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#2a1445" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="teal" cx="0.12" cy="0.92" r="0.55">
+      <stop offset="0" stop-color="#0d4a52" stop-opacity="0.5"/>
+      <stop offset="0.6" stop-color="#08262c" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#08262c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.05"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.015"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M64 0H0V64" fill="none" stroke="url(#line)" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1600" height="1000" fill="url(#base)"/>
+  <rect width="1600" height="1000" fill="url(#grid)"/>
+  <rect width="1600" height="1000" fill="url(#violet)"/>
+  <rect width="1600" height="1000" fill="url(#teal)"/>
+
+  <!-- sparse contour hint: a few long, near-flat arcs, barely visible -->
+  <g fill="none" stroke="#8b7bd8" stroke-opacity="0.10" stroke-width="1.2">
+    <path d="M-50 640C250 560 520 700 780 640S1290 520 1660 600"/>
+    <path d="M-50 700C260 620 540 760 800 700S1300 580 1660 660"/>
+    <path d="M-50 770C270 690 560 830 820 770S1310 650 1660 730"/>
+  </g>
+  <g fill="none" stroke="#3f9aa8" stroke-opacity="0.08" stroke-width="1">
+    <path d="M-50 300C300 240 640 360 940 300S1400 220 1660 280"/>
+    <path d="M-50 360C320 300 660 420 960 360S1410 280 1660 340"/>
+  </g>
+</svg>
