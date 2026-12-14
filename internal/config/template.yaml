@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=./config.schema.json
+# devsec-audit pipeline configuration.
+#
+# `extract` selects which ecosystems the mandatory extract stage gathers.
+# The list below is EVERY ecosystem it knows (collectors + reserved ids):
+# delete the ones you don't want; an empty list gathers everything.
+# `pipeline` lists the OPTIONAL stages that run in order after normalize.
+# `cache` keeps audit answers locally (bbolt): 24h by default, configurable.
+#   ttl: a Go duration ("6h", "30m", "72h"); "0" or enabled: false = no cache.
+#   DEVSEC_AUDIT_CACHE_TTL / DEVSEC_AUDIT_CACHE_DIR override it for one run.
+
+cache:
+  ttl: 24h
+
+extract:
+  # Every ecosystem the scanner knows: collectors + reserved ids. Delete the
+  # ones you don't want; an empty list gathers everything.
+  ecosystems: [apk, asdf, browsers, bun, cargo, choco, composer, conda, cursor, dotnet, dpkg, flatpak, gem, go, gradle, homebrew, jetbrains, maven, mcp, mise, npm, nvm, pacman, pip, pnpm, poetry, rpm, rustup, scoop, sdkman, snap, swift, uv, vscode, windsurf, winget, yarn, zed]
+
+pipeline:
+  # Run all configured sources in parallel inside one step. Omitting
+  # `sources` runs every registered one; the list pins exactly these:
+  #   osv     OSV.dev (GHSA, malicious packages, distro trackers, ...)
+  #   mozilla Firefox-family add-on blocklist
+  #   eol     endoflife.date: runtimes past their end-of-life date
+  # github/nvd exist as registered stubs (duplicates of OSV data) and are
+  # intentionally not enabled by default.
+  - type: audit
+    params:
+      sources: [osv, mozilla, eol]
+
+  # Run several exports concurrently (errgroup).
+  # - type: parallel
+  #   params:
+  #     steps:
+  #       - type: export_http
+  #         params: { url: https://api.example.com/reports, method: POST }
+  #       - type: export_file
+  #         params: { path: report.json }

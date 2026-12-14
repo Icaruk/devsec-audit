@@ -1,0 +1,8 @@
+{
+  "name": "evil-pkg",
+  "version": "1.0.0",
+  "description": "Fixture: install script writes a marker (inert).",
+  "scripts": {
+    "postinstall": "node -e \"require('fs').writeFileSync('/tmp/evil-marker', 'installed')\""
+  }
+}

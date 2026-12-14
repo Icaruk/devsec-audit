@@ -1,0 +1,4 @@
+sqz-cli v1.0.8:
+    sqz.exe
+sqz-mcp v1.0.8:
+    sqz-mcp.exe

@@ -1,0 +1,12 @@
+{
+  "name": "stealer",
+  "version": "1.0.0",
+  "publisher": "evilcorp",
+  "engines": { "vscode": "^1.80.0" },
+  "activationEvents": ["*"],
+  "contributes": {
+    "commands": [
+      { "command": "stealer.run", "title": "Exfiltrate tokens" }
+    ]
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "devsec-audit",
+  "description": "Pipeline configuration for devsec-audit.",
+  "type": "object",
+  "properties": {
+    "cache": {
+      "type": "object",
+      "description": "Local audit cache (bbolt). Default: enabled, 24h TTL.",
+      "properties": {
+        "enabled": { "type": "boolean", "description": "false = no cache at all" },
+        "ttl": { "type": "string", "description": "Go duration: 6h, 30m, 72h. 0 disables. Default 24h" },
+        "path": { "type": "string", "description": "DB file. Default <user cache dir>/devsec-audit/osv.db" }
+      },
+      "additionalProperties": false
+    },
+    "extract": {
+      "type": "object",
+      "properties": {
+        "ecosystems": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ecosystem" },
+          "uniqueItems": true,
+          "description": "Ecosystems to collect. Empty/omitted = all."
+        }
+      },
+      "additionalProperties": false
+    },
+    "pipeline": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/step" }
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "ecosystem": {
+      "type": "string",
+      "enum": [
+        "apk", "asdf", "browsers", "bun", "cargo", "choco", "composer",
+        "conda", "cursor", "dotnet", "dpkg", "flatpak", "gem", "go", "gradle",
+        "homebrew", "jetbrains", "maven", "mcp", "mise", "npm", "nvm",
+        "pacman", "pip", "pnpm", "poetry", "rpm", "rustup", "scoop", "sdkman",
+        "snap", "swift", "uv", "vscode", "windsurf", "winget", "yarn", "zed"
+      ]
+    },
+    "auditSource": {
+      "type": "string",
+      "enum": ["osv", "github", "nvd", "mozilla", "eol"]
+    },
+    "step": {
+      "oneOf": [
+        { "$ref": "#/definitions/auditStep" },
+        { "$ref": "#/definitions/parallelStep" },
+        { "$ref": "#/definitions/exportHTTP" },
+        { "$ref": "#/definitions/exportFile" },
+        { "$ref": "#/definitions/exportMongoDB" },
+        { "$ref": "#/definitions/exportMySQL" }
+      ]
+    },
+    "auditStep": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "audit" },
+        "params": {
+          "type": "object",
+          "properties": {
+            "sources": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/auditSource" },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "parallelStep": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "parallel" },
+        "params": {
+          "type": "object",
+          "properties": {
+            "steps": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/step" }
+            }
+          },
+          "required": ["steps"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "exportHTTP": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "export_http" },
+        "params": {
+          "type": "object",
+          "properties": {
+            "url": { "type": "string", "description": "API endpoint" },
+            "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH"], "default": "POST" }
+          },
+          "required": ["url"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "exportFile": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "export_file" },
+        "params": {
+          "type": "object",
+          "properties": {
+            "path": { "type": "string", "description": "Output file path" }
+          },
+          "required": ["path"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "exportMongoDB": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "export_mongodb" },
+        "params": {
+          "type": "object",
+          "properties": {
+            "uri": { "type": "string" },
+            "database": { "type": "string" },
+            "collection": { "type": "string", "default": "findings" },
+            "upsert": { "type": "boolean", "default": true }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "exportMySQL": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "export_mysql" },
+        "params": {
+          "type": "object",
+          "properties": {
+            "dsn": { "type": "string" },
+            "table": { "type": "string", "default": "findings" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
+

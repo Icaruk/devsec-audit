@@ -1,0 +1,23 @@
+[
+  {
+    "path": "C:\\Users\\Icaruk\\AppData\\Local\\pnpm\\global\\v11",
+    "private": true,
+    "dependencies": {
+      "@opencode/cli": {
+        "from": "@opencode/cli",
+        "version": "2.1.4",
+        "path": "\\\\?\\C:\\Users\\Icaruk\\AppData\\Local\\pnpm\\global\\v11\\47c-1a16fc0a940-6b27b05da7cf43f6\\node_modules\\@opencode\\cli"
+      },
+      "pnpm": {
+        "from": "pnpm",
+        "version": "12.26.0",
+        "path": "\\\\?\\C:\\Users\\Icaruk\\AppData\\Local\\pnpm\\global\\v11\\98d8-18eeac3ebf6f8234-0\\node_modules\\pnpm"
+      },
+      "up-npm": {
+        "from": "up-npm",
+        "version": "4.9.0",
+        "path": "\\\\?\\C:\\Users\\Icaruk\\AppData\\Local\\pnpm\\global\\v11\\8430-1a20527c47f-3315b122a00d0a47\\node_modules\\up-npm"
+      }
+    }
+  }
+]

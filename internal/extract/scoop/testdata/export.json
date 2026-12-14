@@ -1,0 +1,32 @@
+{
+    "buckets": [
+        {
+            "Name": "main",
+            "Source": "https://github.com/ScoopInstaller/Main",
+            "Updated": "2026-12-08T17:26:09+01:00",
+            "Manifests": 1742
+        },
+        {
+            "Name": "doppler",
+            "Source": "https://github.com/DopplerHQ/scoop-doppler.git",
+            "Updated": "2023-11-28T17:32:53+01:00",
+            "Manifests": 0
+        }
+    ],
+    "apps": [
+        {
+            "Name": "doppler",
+            "Version": "3.66.5",
+            "Source": "doppler",
+            "Updated": "2023-12-07T01:09:09.4338259+01:00",
+            "Info": ""
+        },
+        {
+            "Name": "scoop-search",
+            "Version": "2.1.0",
+            "Source": "main",
+            "Updated": "2026-12-08T16:51:35.6125895+01:00",
+            "Info": ""
+        }
+    ]
+}

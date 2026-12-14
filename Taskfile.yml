@@ -1,0 +1,133 @@
+version: '3'
+
+# Tasks are declared in order of use (dev first); `.taskrc` sets
+# `sort: none` so `task --list` shows them in that order instead of
+# alphabetically. The Wails template plumbing (sign, package, server/docker)
+# sits at the bottom. The ios/android includes were removed: desktop only.
+
+vars:
+  APP_NAME: "devsec-audit"
+  BIN_DIR: "bin"
+  PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+  # Target OS for build/package/run. Defaults to the host OS, and is overridden
+  # by `wails3 build GOOS=...` (or the GOOS env var) for cross-compilation.
+  GOOS: '{{.GOOS | default OS}}'
+  IMAGE: 'devsec-audit-test'
+  CTR: 'devsec-audit-test'
+
+includes:
+  # `wails3 dev` calls common:dev:frontend by that exact name, so this include
+  # must stay; the noisy server/docker tasks are excluded on purpose.
+  common:
+    taskfile: ./build/Taskfile.yml
+    excludes: ['build:docker', 'run:docker', 'build:server', 'run:server', 'setup:docker']
+  windows: ./build/windows/Taskfile.yml
+  darwin:
+    taskfile: ./build/darwin/Taskfile.yml
+    excludes: ['common:*']
+  linux:
+    taskfile: ./build/linux/Taskfile.yml
+    excludes: ['common:*']
+
+tasks:
+  dev:
+    desc: Dev mode with hot reload (frontend + Go)
+    cmds:
+      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+
+  check:
+    desc: Vet + tests, both build modes
+    cmds:
+      - go vet ./internal/...
+      - go test ./internal/...
+      - go vet -tags cli .
+      - go vet .
+
+  build:
+    desc: Build the single binary (CLI + desktop app)
+    cmds:
+      - task: "{{.GOOS}}:build"
+
+  run:
+    desc: Run the desktop app (bin/devsec-audit.exe, build first)
+    cmds:
+      - task: "{{.GOOS}}:run"
+
+  scan:
+    desc: Build the CLI and run a scan. Extra args after -- (e.g. task scan -- -o json)
+    cmds:
+      - task: cli
+      - ./{{.BIN_DIR}}/{{.APP_NAME}}-cli{{.EXE}} scan {{.CLI_ARGS}}
+
+  up:
+    desc: Build and start the test container (kept alive)
+    deps: [container:build]
+    cmds:
+      - kiri rm -f {{.CTR}} 2>/dev/null || true
+      - kiri run -d --name {{.CTR}} --entrypoint sleep {{.IMAGE}} infinity
+
+  down:
+    desc: Stop and remove the test container
+    cmds:
+      - kiri rm -f {{.CTR}}
+
+  # --- resto -------------------------------------------------------------
+
+  cli:
+    desc: Build the CLI-only binary (no GUI/webkit deps)
+    cmds:
+      - go build -tags cli -o {{.BIN_DIR}}/{{.APP_NAME}}-cli{{.EXE}} .
+
+  gui:
+    desc: Build the single CLI+GUI binary (same as build)
+    cmds:
+      - task: build
+
+  bindings:
+    desc: Regenerate the frontend TypeScript bindings
+    cmds:
+      - wails3 generate bindings
+
+  mock:
+    desc: Regenerate the GUI mock report (frontend/public/mock/report.json) from the test container
+    deps: [up]
+    cmds:
+      - cmd: kiri exec {{.CTR}} devsec-audit scan -o json > frontend/public/mock/report.json
+        ignore_error: true
+
+  container:build:
+    desc: Build the test container image (kiri)
+    cmds:
+      - kiri build -f Containerfile -t {{.IMAGE}} .
+
+  container:scan:
+    desc: Run a scan inside the test container. Args after --
+    cmds:
+      - kiri exec {{.CTR}} {{.APP_NAME}} scan {{.CLI_ARGS}}
+
+  container:shell:
+    desc: Open a shell in the test container
+    cmds:
+      - kiri exec -it {{.CTR}} bash
+
+  container:windows:build:
+    desc: UNVERIFIED - Windows test image (winget/scoop/choco). Needs a Windows host in Windows-container mode; Kiri runs Linux containers only
+    cmds:
+      - docker build -f Containerfile.windows -t {{.IMAGE}}-windows .
+
+  test:container:
+    desc: Integration test - builds the container, scans inside it and checks the expected result
+    deps: [container:build]
+    cmds:
+      - go test -tags container ./test/container/ -count=1 -v
+
+  test:host:
+    desc: Windows-only host tests - runs the real winget and scoop collectors (read-only)
+    cmds:
+      - go test -tags hosttest ./internal/extract/winget ./internal/extract/scoop -count=1 -v
+
+  package:
+    desc: Package for the current platform (installer / bundle)
+    cmds:
+      - task: "{{.GOOS}}:package"

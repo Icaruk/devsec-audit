@@ -1,0 +1,9 @@
+{
+  "name": "26.14.0",
+  "dependencies": {
+    "npm": {
+      "version": "11.21.3",
+      "overridden": false
+    }
+  }
+}

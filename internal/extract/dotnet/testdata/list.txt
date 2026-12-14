@@ -1,0 +1,3 @@
+Package Id               Version      Commands                 Manifest                    
+-------------------------------------------------------------------------------------------
+dotnet-sonarscanner      12.1.0       dotnet-sonarscanner      /w/.config/dotnet-tools.json
