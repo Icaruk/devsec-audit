@@ -111,11 +111,6 @@ tasks:
     cmds:
       - kiri exec -it {{.CTR}} bash
 
-  container:windows:build:
-    desc: UNVERIFIED - Windows test image (winget/scoop/choco). Needs a Windows host in Windows-container mode; Kiri runs Linux containers only
-    cmds:
-      - docker build -f Containerfile.windows -t {{.IMAGE}}-windows .
-
   test:container:
     desc: Integration test - builds the container, scans inside it and checks the expected result
     deps: [container:build]

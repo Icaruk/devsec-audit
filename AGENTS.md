@@ -265,10 +265,6 @@ mistakes (e.g. an unused import in a !windows file).
   does not run on Server Core (winget-cli README), and Kiri only runs Linux
   containers. Workarounds exist (extract the msix, copy
   Windows.Globalization.dll, VCRedist) but installs are reported broken.
-- Containerfile.windows (UNVERIFIED): Server Core 2022 with Go, Node, scoop,
-  choco and npm samples. scoop does work in servercore with -RunAsAdmin, so
-  that part is plausible; it still needs a Windows host in Windows-container
-  mode to be built and proven.
 - macOS: there are no macOS containers. Verify on a real macOS runner (or
   the host) by building normally and running `scan`; the platform-specific
   paths are the .vscode/.bun/GOPATH locations the collectors read.
@@ -314,8 +310,7 @@ Container runtime is Kiri (Docker-API compatible). Use `kiri`, not `docker`.
 - Typed events: application.RegisterEvent[T]("name") + app.Event.Emit(name, data).
 - Bindings: wails3 generate bindings -> frontend/bindings/... Regenerate when
   a service/model signature changes.
-- go build ./... fails on build/ios (package main with no main outside iOS).
-  Use go build . or task build.
+- `go build ./...` works now that build/ios is gone; `task build` also works.
 - On Linux, Wails pulls pkg-config/webkit even with -tags server. Use the
   `cli` build tag for headless builds instead.
 

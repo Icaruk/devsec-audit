@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <title>devsec-audit</title>
-  <rect width="512" height="512" rx="116" fill="#0b1020"/>
-  <path fill="#f4efe4" stroke="#c8273f" stroke-width="14" stroke-linejoin="round" fill-rule="evenodd"
-    d="M150 112 H252 C362 112 404 172 404 244 C404 316 352 366 256 414 C214 384 178 348 150 302 Z
-       M196 162 H246 C318 162 348 198 348 244 C348 290 318 322 258 358 C232 336 210 310 196 282 Z"/>
-</svg>
