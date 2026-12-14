@@ -21,14 +21,15 @@ run, the rest are optional stages:
 
 ## Coverage
 
-- **Collectors**: npm, pnpm, bun, pip, uv, cargo, go, gem, composer, dotnet,
-  dpkg, mise, VS Code / Cursor / Windsurf extensions, Firefox-family browser
-  extensions, plus winget and scoop on Windows. `devsec-audit ecosystems`
-  lists them all.
-- **Audit**: **OSV** (GHSA, RustSec, Go vuln DB, PyPA, RubySec, distro
-  trackers), **Mozilla add-on blocklist** and **end-of-life** runtime checks
-  are implemented; GitHub Advisory and NVD are stubs. Ecosystems with no
-  public advisory source are listed as inventory, never a green *OK*.
+Audited against **OSV** (GHSA, RustSec, the Go vulnerability database, PyPA,
+RubySec, distro trackers): npm, pnpm, bun, pip, uv, cargo, go, gem, composer,
+dotnet, dpkg and VS Code / Cursor / Windsurf extensions (Marketplace ids).
+Runtimes past their **end-of-life** date are flagged per endoflife.date.
+GitHub Advisory and NVD are stubs.
+
+Collected and listed with no advisory source yet (the UI says *No data
+source*, never a green *OK*): winget and scoop on Windows, mise toolchains.
+`devsec-audit ecosystems` lists everything it can collect.
 
 ## CLI
 
