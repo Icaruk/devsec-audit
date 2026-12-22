@@ -119,10 +119,16 @@ func tagShas(tags map[string]string, version string) []string {
 // points it at a fake server.
 var githubHostForTest = "https://github.com"
 
+// RepoTags lists a repository's tags for other sources that need release
+// identities (the apps currency source): the same git-over-HTTP read and
+// tag -> sha map the GIT-range matching uses.
+func RepoTags(ctx context.Context, client *http.Client, slug string) map[string]string {
+	return fetchRepoTags(ctx, client, slug)
+}
+
 // fetchRepoTags lists a repository's tags over git-over-HTTP. A non-200
 // (private, gone, renamed) yields no tags: callers fail open.
-func fetchRepoTags(ctx context.Context, client *http.Client, slug string) map[string]string {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+func fetchRepoTags(ctx context.Context, client *http.Client, slug string) map[string]string {	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		fmt.Sprintf("%s/%s.git/info/refs?service=git-upload-pack", githubHostForTest, slug), nil)
 	if err != nil {
 		return nil
