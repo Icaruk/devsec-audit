@@ -36,7 +36,7 @@
     "ecosystem": {
       "type": "string",
       "enum": [
-        "apk", "asdf", "browsers", "bun", "cargo", "composer",
+        "apk", "apps", "asdf", "browsers", "bun", "cargo", "composer",
         "dotnet", "dpkg", "fnm", "gem", "go", "gradle",
         "homebrew", "jetbrains", "maven", "mcp", "mise", "npm", "nvm",
         "pip", "pnpm", "poetry", "pub", "rpm", "rustup", "scoop", "sdkman",
@@ -45,7 +45,7 @@
     },
     "auditSource": {
       "type": "string",
-      "enum": ["osv", "github", "nvd", "mozilla", "eol", "malfile", "nodejs", "homebrew", "jetbrains"]
+      "enum": ["osv", "github", "nvd", "mozilla", "eol", "malfile", "nodejs", "homebrew", "jetbrains", "compromised", "apps"]
     },
     "step": {
       "oneOf": [

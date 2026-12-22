@@ -7,6 +7,8 @@ package task
 
 import (
 	"github.com/devsec-audit/devsec-audit/internal/audit"
+	"github.com/devsec-audit/devsec-audit/internal/audit/apps"
+	"github.com/devsec-audit/devsec-audit/internal/audit/compromised"
 	"github.com/devsec-audit/devsec-audit/internal/audit/eol"
 	"github.com/devsec-audit/devsec-audit/internal/audit/github"
 	"github.com/devsec-audit/devsec-audit/internal/audit/homebrew"
@@ -18,6 +20,7 @@ import (
 	"github.com/devsec-audit/devsec-audit/internal/audit/osv"
 	"github.com/devsec-audit/devsec-audit/internal/extract"
 	"github.com/devsec-audit/devsec-audit/internal/extract/apk"
+	appscollector "github.com/devsec-audit/devsec-audit/internal/extract/apps"
 	"github.com/devsec-audit/devsec-audit/internal/extract/asdf"
 	"github.com/devsec-audit/devsec-audit/internal/extract/bun"
 	"github.com/devsec-audit/devsec-audit/internal/extract/cargo"
@@ -44,6 +47,7 @@ import (
 	"github.com/devsec-audit/devsec-audit/internal/extract/rustup"
 	"github.com/devsec-audit/devsec-audit/internal/extract/sdkman"
 	"github.com/devsec-audit/devsec-audit/internal/extract/stubs"
+	"github.com/devsec-audit/devsec-audit/internal/extract/swift"
 	"github.com/devsec-audit/devsec-audit/internal/extract/uv"
 	"github.com/devsec-audit/devsec-audit/internal/extract/volta"
 	"github.com/devsec-audit/devsec-audit/internal/extract/vscode"
@@ -57,12 +61,12 @@ var collectors = []extract.Collector{
 	nvm.New(), asdf.New(), volta.New(), fnm.New(), mcp.New(),
 	yarn.New(), brewextract.New(), maven.New(), gradle.New(),
 	poetry.New(), pub.New(), apk.New(), rpm.New(), rustup.New(), sdkman.New(),
-	jbextract.New(),
+	swift.New(), appscollector.New(), jbextract.New(),
 	gem.New(), composer.New(), dpkg.New(), firefox.New(),
 }
 
 // sources lists every audit source.
-var sources = []audit.Source{osv.New(), github.New(), nvd.New(), mozilla.New(), eol.New(), malfile.New(), nodejs.New(), homebrew.New(), jetbrains.New()}
+var sources = []audit.Source{osv.New(), github.New(), nvd.New(), mozilla.New(), eol.New(), malfile.New(), nodejs.New(), homebrew.New(), jetbrains.New(), compromised.New(), apps.New()}
 
 func init() {
 	stubs.Register()
