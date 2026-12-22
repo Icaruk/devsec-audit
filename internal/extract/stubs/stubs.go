@@ -13,7 +13,7 @@ import "github.com/devsec-audit/devsec-audit/internal/extract"
 // IDs lists every ecosystem without a collector.
 func IDs() []string {
 	return []string{
-		"swift", "zed",
+		"zed",
 	}
 }
 
