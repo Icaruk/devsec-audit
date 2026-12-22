@@ -20,6 +20,28 @@ func ID() (string, bool) {
 	return idFrom(file)
 }
 
+// VersionID returns the distro version ("3.19" on Alpine, "9.2" on RHEL):
+// Alpine's OSV records are keyed by the vbranch "alpine:v<VERSION_ID>",
+// which the apk collector needs as its namespace.
+func VersionID() (string, bool) {
+	f, err := os.Open(file)
+	if err != nil {
+		return "", false
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if !strings.HasPrefix(line, "VERSION_ID=") {
+			continue
+		}
+		v := strings.TrimSpace(strings.TrimPrefix(line, "VERSION_ID="))
+		v = strings.Trim(v, `"'`)
+		return v, v != ""
+	}
+	return "", false
+}
+
 // idFrom parses an os-release file: KEY=value lines, values optionally quoted.
 func idFrom(path string) (string, bool) {
 	f, err := os.Open(path)

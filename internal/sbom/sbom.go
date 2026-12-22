@@ -28,6 +28,16 @@ type SBOM struct {
 	Components  []Component `json:"components"`
 }
 
+// RuntimeEcosystems are the version-manager ecosystems that install
+// language runtimes. Identity gating lives here because two audit sources
+// (eol, nodejs) ask the same question: is this component the runtime
+// itself rather than a random package sharing its name? An npm package
+// called "node" is not the Node.js runtime.
+var RuntimeEcosystems = map[string]bool{
+	"mise": true, "nvm": true, "asdf": true, "volta": true, "fnm": true,
+	"homebrew": true, "brew": true, "rustup": true, "sdkman": true,
+}
+
 // PURL builds a package URL for a component. namespace is only used by OS
 // packages, where it is the distro (pkg:deb/ubuntu/tar); OSV matches on it.
 // Ecosystems without a standard purl type (browsers, mcp, ...) fall back to
@@ -72,6 +82,8 @@ func purlType(ecosystem string) string {
 		return "deb"
 	case "rpm":
 		return "rpm"
+	case "pub":
+		return "pub" // Dart/Flutter packages: OSV's Pub ecosystem answers to it
 	case "pacman":
 		return "pacman"
 	default:
