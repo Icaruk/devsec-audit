@@ -29,9 +29,22 @@ const binConcurrency = 4
 // Collect runs `go version -m` on every file in the Go bin dir, a few at a
 // time. Identical module@version pairs across binaries collapse in normalize.
 func (collector) Collect(ctx context.Context) ([]extract.Package, error) {
+	// The toolchain itself, captured BEFORE the errgroup: WithContext
+	// cancels its derived context on Wait, and the GOVERSION call used to
+	// run after it — the stdlib component silently never made it to the
+	// SBOM (regression: TestCollectIncludesToolchain). OSV's Go vulndb
+	// files stdlib advisories under the pseudo-package "stdlib"
+	// (verified live: ~90 entries for 1.21).
+	var pkgs []extract.Package
+	if v, ok := extract.Run(ctx, "go", "env", "GOVERSION"); ok {
+		if ver := strings.TrimPrefix(strings.TrimSpace(string(v)), "go"); ver != "" {
+			pkgs = append(pkgs, extract.Package{Name: "stdlib", Version: ver, Ecosystem: "go", Source: "go toolchain"})
+		}
+	}
+
 	bin, ok := extract.Run(ctx, "go", "env", "GOBIN")
 	if !ok {
-		return nil, nil
+		return pkgs, nil
 	}
 	dir := strings.TrimSpace(string(bin))
 	if dir == "" {
@@ -41,14 +54,11 @@ func (collector) Collect(ctx context.Context) ([]extract.Package, error) {
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, nil
+		return pkgs, nil
 	}
 
-	var (
-		mu   sync.Mutex
-		pkgs []extract.Package
-	)
-	g, ctx := errgroup.WithContext(ctx)
+	var mu sync.Mutex
+	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(binConcurrency)
 	for _, e := range entries {
 		if e.IsDir() || strings.HasSuffix(e.Name(), "~") {
@@ -56,7 +66,7 @@ func (collector) Collect(ctx context.Context) ([]extract.Package, error) {
 		}
 		e := e
 		g.Go(func() error {
-			out, ok := extract.Run(ctx, "go", "version", "-m", filepath.Join(dir, e.Name()))
+			out, ok := extract.Run(gctx, "go", "version", "-m", filepath.Join(dir, e.Name()))
 			if !ok {
 				return nil // not a Go binary, or unreadable: skip it
 			}
@@ -70,13 +80,5 @@ func (collector) Collect(ctx context.Context) ([]extract.Package, error) {
 		})
 	}
 	_ = g.Wait()
-
-	// The toolchain itself: OSV's Go vulndb files stdlib advisories under
-	// the pseudo-package "stdlib" (verified live: ~90 entries for 1.21).
-	if v, ok := extract.Run(ctx, "go", "env", "GOVERSION"); ok {
-		if ver := strings.TrimPrefix(strings.TrimSpace(string(v)), "go"); ver != "" {
-			pkgs = append(pkgs, extract.Package{Name: "stdlib", Version: ver, Ecosystem: "go", Source: "go toolchain"})
-		}
-	}
 	return pkgs, nil
 }
