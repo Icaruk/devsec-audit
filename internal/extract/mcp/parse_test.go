@@ -2,10 +2,14 @@ package mcp
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/devsec-audit/devsec-audit/internal/extract"
 )
 
 // Server shapes are the documented formats of each tool (claude
@@ -109,7 +113,8 @@ func TestParseJSONHomoglyphPackage(t *testing.T) {
 // Project-scope .mcp.json: Collect picks them up through the home walk.
 func TestCollectProjectScope(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	if err := os.MkdirAll(filepath.Join(home, "proj"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +129,7 @@ func TestCollectProjectScope(t *testing.T) {
 	var found bool
 	for _, p := range pkgs {
 		if p.Name == "@scope/server-x" && p.Version == "2.1.0" && p.Ecosystem == "npm" {
-			if !strings.Contains(p.Source, "proj/.mcp.json") {
+			if !strings.Contains(p.Source, filepath.Join("proj", ".mcp.json")) {
 				t.Errorf("project provenance lost: %q", p.Source)
 			}
 			found = true
@@ -132,6 +137,107 @@ func TestCollectProjectScope(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("project .mcp.json server not collected: %+v", pkgs)
+	}
+}
+
+// Registry resolution: an unpinned server becomes a real package whose
+// version is what `npx -y` would run today. Failures keep the honest
+// un-audited entry.
+func TestResolveLatest(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/@scope/server/latest": // %2F decodes before the handler sees it
+			_, _ = w.Write([]byte(`{"version":"9.9.9"}`))
+		case "/pypi/pkg/json":
+			_, _ = w.Write([]byte(`{"info":{"version":"3.2.1"}}`))
+		default:
+			http.Error(w, "nope", http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	oldNPM, oldPyPI := npmLatestBase, pypiJSONBase
+	npmLatestBase, pypiJSONBase = srv.URL+"/", srv.URL+"/pypi/"
+	t.Cleanup(func() { npmLatestBase, pypiJSONBase = oldNPM, oldPyPI })
+
+	if v, ok := resolveLatest(t.Context(), srv.Client(), "npm", "@scope/server"); !ok || v != "9.9.9" {
+		t.Errorf("npm = %q %v, want 9.9.9", v, ok)
+	}
+	if v, ok := resolveLatest(t.Context(), srv.Client(), "pypi", "pkg"); !ok || v != "3.2.1" {
+		t.Errorf("pypi = %q %v, want 3.2.1", v, ok)
+	}
+	if _, ok := resolveLatest(t.Context(), srv.Client(), "npm", "missing"); ok {
+		t.Error("404 must fail open")
+	}
+	if _, ok := resolveLatest(t.Context(), srv.Client(), "mcp", "whatever"); ok {
+		t.Error("ecosystems without a registry must fail open")
+	}
+}
+
+// End to end: a config with one pinned and one unpinned server, the
+// registry answering for the unpinned one. The resolved entry carries the
+// real package identity; provenance says where the version came from.
+func TestCollectResolvesUnpinned(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"version":"2.5.0"}`))
+	}))
+	t.Cleanup(srv.Close)
+	oldNPM := npmLatestBase
+	npmLatestBase = srv.URL + "/"
+	t.Cleanup(func() { npmLatestBase = oldNPM })
+
+	home := t.TempDir()
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(
+		`{"mcpServers": {
+			"pinned": {"command": "npx", "args": ["-y", "@scope/pinned@1.0.0"]},
+			"loose": {"command": "npx", "args": ["-y", "@scope/loose"]}
+		}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pkgs, err := New().Collect(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]extract.Package{}
+	for _, p := range pkgs {
+		byName[p.Name+"|"+p.Version] = p
+	}
+	if p, ok := byName["@scope/pinned|1.0.0"]; !ok || p.Ecosystem != "npm" {
+		t.Errorf("pinned wrong: %+v", p)
+	}
+	loose, ok := byName["@scope/loose|2.5.0"]
+	if !ok || loose.Ecosystem != "npm" {
+		t.Fatalf("unpinned not resolved: %+v", pkgs)
+	}
+	if !strings.Contains(loose.Source, "resolved from the npm registry") {
+		t.Errorf("provenance lost: %q", loose.Source)
+	}
+}
+
+// A registry failure keeps the honest un-audited entry.
+func TestCollectKeepsUnresolved(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "down", http.StatusInternalServerError)
+	}))
+	t.Cleanup(srv.Close)
+	oldNPM := npmLatestBase
+	npmLatestBase = srv.URL + "/"
+	t.Cleanup(func() { npmLatestBase = oldNPM })
+
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(
+		`{"mcpServers": {"loose": {"command": "npx", "args": ["-y", "@scope/loose"]}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pkgs, err := New().Collect(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pkgs) != 1 || pkgs[0].Ecosystem != "mcp" || !strings.Contains(pkgs[0].Source, "unpinned") {
+		t.Fatalf("unresolvable server must stay un-audited: %+v", pkgs)
 	}
 }
 

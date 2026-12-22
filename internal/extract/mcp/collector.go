@@ -7,9 +7,10 @@
 // the "mcp" ecosystem with an honest "no vulnerability feed" warning from
 // the osv source: configured and visible, never silently skipped.
 //
-// ponytail: unpinned packages could resolve their version from the
-// registry at collect time; add a resolver when pinning is rare in the
-// fleet. Project-level .mcp.json files need the project walk.
+// ponytail: unpinned packages now resolve their latest version from the
+// registry at collect time (resolveAll); servers the registry cannot
+// answer for stay on the honest "mcp" ecosystem. Project-level .mcp.json
+// files join through the project walk.
 package mcp
 
 import (
@@ -83,25 +84,34 @@ func configs() []config {
 // Project-scope .mcp.json files (Claude Code reads them at every project
 // root) join through the shared home walk.
 func (collector) Collect(ctx context.Context) ([]extract.Package, error) {
-	var pkgs []extract.Package
+	var (
+		pkgs []extract.Package
+		pend []pending
+	)
 	for _, c := range configs() {
 		b, err := os.ReadFile(c.path)
 		if err != nil {
 			continue
 		}
 		src := "mcp config: " + c.path
+		var found []extract.Package
+		var pd []pending
 		if c.toml {
-			pkgs = append(pkgs, ParseCodexTOML(b, src)...)
-			continue
+			found, pd = parseCodexTOML(b, src)
+		} else {
+			found, pd = parseJSON(b, c.key, src)
 		}
-		pkgs = append(pkgs, ParseJSON(b, c.key, src)...)
+		pkgs = append(pkgs, found...)
+		pend = append(pend, pd...)
 	}
 	for _, path := range extract.WalkLockfiles(ctx, ".mcp.json") {
 		b, err := os.ReadFile(path)
 		if err != nil {
 			continue
 		}
-		pkgs = append(pkgs, ParseJSON(b, "mcpServers", "mcp config: "+path)...)
+		found, pd := parseJSON(b, "mcpServers", "mcp config: "+path)
+		pkgs = append(pkgs, found...)
+		pend = append(pend, pd...)
 	}
-	return pkgs, nil
+	return resolveAll(ctx, pkgs, pend), nil
 }

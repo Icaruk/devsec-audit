@@ -28,17 +28,24 @@ type entry struct {
 // phases: the tool's own state (preferences, noise, whatever) must not
 // break the MCP extraction.
 func ParseJSON(b []byte, key, source string) []extract.Package {
+	pkgs, _ := parseJSON(b, key, source)
+	return pkgs
+}
+
+// parseJSON also returns the unpinned packages the collector can resolve
+// from their registry (ParseJSON, the pure entry point, drops them).
+func parseJSON(b []byte, key, source string) ([]extract.Package, []pending) {
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(b, &doc); err != nil {
-		return nil
+		return nil, nil
 	}
 	raw, ok := doc[key]
 	if !ok {
-		return nil // config exists but declares no MCP servers
+		return nil, nil // config exists but declares no MCP servers
 	}
 	var servers map[string]entry
 	if err := json.Unmarshal(raw, &servers); err != nil {
-		return nil
+		return nil, nil
 	}
 	names := make([]string, 0, len(servers))
 	for name := range servers {
@@ -46,11 +53,17 @@ func ParseJSON(b []byte, key, source string) []extract.Package {
 	}
 	sort.Strings(names) // deterministic output
 	var pkgs []extract.Package
+	var pend []pending
 	for _, name := range names {
 		e := servers[name]
-		pkgs = append(pkgs, classify(name, e.tokens(), e.URL, e.Type, source))
+		p, pd := classify(name, e.tokens(), e.URL, e.Type, source)
+		if pd != nil {
+			pd.idx = len(pkgs)
+			pend = append(pend, *pd)
+		}
+		pkgs = append(pkgs, p)
 	}
-	return pkgs
+	return pkgs, pend
 }
 
 // tokens flattens command (string or array) plus args into the invocation
@@ -88,8 +101,16 @@ var (
 // outside those tables, including hooks.state with its quoted keys, is
 // ignored.
 func ParseCodexTOML(b []byte, source string) []extract.Package {
+	pkgs, _ := parseCodexTOML(b, source)
+	return pkgs
+}
+
+// parseCodexTOML also returns the unpinned packages the collector can
+// resolve from their registry.
+func parseCodexTOML(b []byte, source string) ([]extract.Package, []pending) {
 	var (
 		pkgs   []extract.Package
+		pend   []pending
 		name   string
 		tokens []string
 	)
@@ -97,7 +118,12 @@ func ParseCodexTOML(b []byte, source string) []extract.Package {
 		if name == "" {
 			return
 		}
-		pkgs = append(pkgs, classify(name, tokens, "", "", source))
+		p, pd := classify(name, tokens, "", "", source)
+		if pd != nil {
+			pd.idx = len(pkgs)
+			pend = append(pend, *pd)
+		}
+		pkgs = append(pkgs, p)
 		name, tokens = "", nil
 	}
 	for _, l := range strings.Split(string(b), "\n") {
@@ -121,7 +147,7 @@ func ParseCodexTOML(b []byte, source string) []extract.Package {
 		}
 	}
 	flush()
-	return pkgs
+	return pkgs, pend
 }
 
 // tomlStrings returns the quoted strings of an args array, in order.
@@ -136,13 +162,15 @@ func tomlStrings(s string) []string {
 // classify maps one server declaration to its auditable identity. A pinned
 // npm/pypi invocation becomes a real package (OSV audits it); everything
 // else lands on the "mcp" ecosystem, which the osv source skips with a
-// warning instead of querying a feed that cannot answer.
-func classify(name string, tokens []string, url, typ, source string) extract.Package {
+// warning instead of querying a feed that cannot answer. An unpinned
+// package also returns a pending: the collector resolves its latest
+// version from the registry, which is what `npx -y` would run anyway.
+func classify(name string, tokens []string, url, typ, source string) (extract.Package, *pending) {
 	if url != "" || typ == "http" || typ == "sse" {
-		return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (remote server)"}
+		return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (remote server)"}, nil
 	}
 	if len(tokens) == 0 {
-		return extract.Package{Name: name, Ecosystem: "mcp", Source: source}
+		return extract.Package{Name: name, Ecosystem: "mcp", Source: source}, nil
 	}
 
 	pkgTokens := func(from int) []string { return tokens[from:] }
@@ -170,23 +198,25 @@ func classify(name string, tokens []string, url, typ, source string) extract.Pac
 		if len(tokens) > 2 && tokens[1] == "-m" {
 			// python -m runs a module: no version information, so it is
 			// honest to leave it un-audited rather than guess.
-			return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (python -m, no version)"}
+			return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (python -m, no version)"}, nil
 		}
 	case "docker", "podman":
 		if len(tokens) > 1 && tokens[1] == "run" {
-			return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (docker image)"}
+			return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (docker image)"}, nil
 		}
 	}
-	return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (local command)"}
+	return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (local command)"}, nil
 }
 
 // pkgOrMcp finds the package token (first non-flag argument) and splits it
 // into name@version. Pinned: a real package of the given ecosystem.
-// Unpinned: the "mcp" ecosystem — auditing the wrong version or every
-// version would both lie. A homoglyph name (Latin+Cyrillic/Greek mix) is
-// the typosquat shape: it names a DIFFERENT package than it reads, so it
-// is left unqueried and the source string says why.
-func pkgOrMcp(name string, toks []string, eco, source string) extract.Package {
+// Unpinned: the "mcp" ecosystem plus a pending for the collector's
+// registry lookup - auditing a guessed version would lie, but the latest
+// published version is exactly what `npx -y` runs. A homoglyph name
+// (Latin+Cyrillic/Greek mix) is the typosquat shape: it names a DIFFERENT
+// package than it reads, so it is left unqueried and the source string
+// says why.
+func pkgOrMcp(name string, toks []string, eco, source string) (extract.Package, *pending) {
 	for _, t := range toks {
 		if t == "" || strings.HasPrefix(t, "-") {
 			continue
@@ -196,14 +226,15 @@ func pkgOrMcp(name string, toks []string, eco, source string) extract.Package {
 			continue
 		}
 		if mix, desc := scripts.Mixed(pkg); mix {
-			return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (homoglyph " + desc + " package name: possible typosquat)"}
+			return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (homoglyph " + desc + " package name: possible typosquat)"}, nil
 		}
 		if ver == "" {
-			return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (unpinned " + eco + " package)"}
+			p := extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (unpinned " + eco + " package)"}
+			return p, &pending{eco: eco, name: pkg, source: source}
 		}
-		return extract.Package{Name: pkg, Version: ver, Ecosystem: eco, Source: source}
+		return extract.Package{Name: pkg, Version: ver, Ecosystem: eco, Source: source}, nil
 	}
-	return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (" + eco + " invocation without a package)"}
+	return extract.Package{Name: name, Ecosystem: "mcp", Source: source + " (" + eco + " invocation without a package)"}, nil
 }
 
 // splitPkgVersion splits "@scope/name@1.2.3" and "ruff@0.3.0": the LAST @
