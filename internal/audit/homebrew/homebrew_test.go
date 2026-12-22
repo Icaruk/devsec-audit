@@ -49,7 +49,8 @@ func server(t *testing.T) {
 // warnings out, feeds from captured testdata.
 func TestAuditCurrency(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // cache isolation
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir()) // unix
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // windows: os.UserCacheDir reads %LocalAppData%
 	server(t)
 
 	bom := &sbom.SBOM{Components: []sbom.Component{
@@ -83,8 +84,10 @@ func TestAuditCurrency(t *testing.T) {
 // A blind source warns once: the API unreachable beats "not found" for
 // every package.
 func TestAuditBlind(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())        // unix
+	t.Setenv("USERPROFILE", t.TempDir()) // windows: os.UserHomeDir reads USERPROFILE
+	t.Setenv("XDG_CACHE_HOME", t.TempDir()) // unix
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // windows: os.UserCacheDir reads %LocalAppData%
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
 	}))

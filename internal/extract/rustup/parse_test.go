@@ -22,7 +22,8 @@ func TestParse(t *testing.T) {
 
 func TestCollect(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	dir := filepath.Join(home, "rustup", "toolchains")
 	for _, tc := range []string{"1.75.0-x86_64-apple-darwin", "stable-x86_64-apple-darwin"} {
 		if err := os.MkdirAll(filepath.Join(dir, tc), 0o755); err != nil {

@@ -33,7 +33,8 @@ bad:line=compileClasspath
 // single-artifact group, and version dirs starting with a digit.
 func TestCollectCache(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	root := filepath.Join(home, ".gradle", "caches", "modules-2", "files-2.1")
 
 	mk := func(segs ...string) string {
@@ -80,7 +81,8 @@ func TestCollectCache(t *testing.T) {
 
 func TestCollectLockfiles(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	proj := filepath.Join(home, "work", "svc")
 	if err := os.MkdirAll(proj, 0o755); err != nil {
 		t.Fatal(err)

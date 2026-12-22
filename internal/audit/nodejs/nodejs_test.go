@@ -131,8 +131,10 @@ func TestCollapseKeepsHighestFix(t *testing.T) {
 // would make a broken feed and a clean machine indistinguishable.
 func TestAuditWarnsWhenFeedUnreachable(t *testing.T) {
 	// HOME (and the cache under it) must not leak machine state in.
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())        // unix
+	t.Setenv("USERPROFILE", t.TempDir()) // windows: os.UserHomeDir reads USERPROFILE
+	t.Setenv("XDG_CACHE_HOME", t.TempDir()) // unix
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // windows: os.UserCacheDir reads %LocalAppData%
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
 	}))

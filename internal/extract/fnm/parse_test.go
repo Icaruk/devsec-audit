@@ -24,7 +24,8 @@ func TestParse(t *testing.T) {
 
 func TestCollectRelocatedRoot(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	fnmDir := filepath.Join(home, "fnm")
 	for _, v := range []string{"v20.10.0", "v22.12.0"} {
 		if err := os.MkdirAll(filepath.Join(fnmDir, "node-versions", v, "installation"), 0o755); err != nil {

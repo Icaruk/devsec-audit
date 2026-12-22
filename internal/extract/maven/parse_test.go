@@ -38,7 +38,8 @@ func TestParsePartial(t *testing.T) {
 // over the disk embed pom.properties for OTHER software's dependencies.
 func TestCollectOnlyM2(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 
 	m2 := filepath.Join(home, ".m2", "repository", "org", "slf4j", "slf4j-api", "2.0.9")
 	if err := os.MkdirAll(m2, 0o755); err != nil {

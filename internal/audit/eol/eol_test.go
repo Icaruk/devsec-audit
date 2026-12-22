@@ -46,7 +46,9 @@ func TestEolDateFor(t *testing.T) {
 func TestAuditFlagsEolRuntimes(t *testing.T) {
 	// The cache must not leak into (or read from) the machine's real one:
 	// fetch writes what the test server serves.
-	t.Setenv("HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())        // unix
+	t.Setenv("USERPROFILE", t.TempDir()) // windows: os.UserHomeDir reads USERPROFILE
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // windows: os.UserCacheDir reads %LocalAppData% - the REAL cache must not shadow the fixture
 	cyclesJSON, err := os.ReadFile("testdata/golang.json")
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +81,9 @@ func TestAuditFlagsEolRuntimes(t *testing.T) {
 // guard that would have exposed the day-one EOL bug as a warning instead
 // of years of silent "0 findings".
 func TestAuditWarnsWhenFeedUnreachable(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())        // unix
+	t.Setenv("USERPROFILE", t.TempDir()) // windows: os.UserHomeDir reads USERPROFILE
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // windows: os.UserCacheDir reads %LocalAppData% - the REAL cache must not shadow the fixture
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
 	}))
@@ -109,7 +113,9 @@ func TestAuditWarnsWhenFeedUnreachable(t *testing.T) {
 // because key == value). testdata/nodejs.json is the real endoflife.date
 // feed: cycle 20 died 2026-04-30, 22/24/26 are supported.
 func TestAuditFlagsNodeEol(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())        // unix
+	t.Setenv("USERPROFILE", t.TempDir()) // windows: os.UserHomeDir reads USERPROFILE
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // windows: os.UserCacheDir reads %LocalAppData% - the REAL cache must not shadow the fixture
 	golangJSON, err := os.ReadFile("testdata/golang.json")
 	if err != nil {
 		t.Fatal(err)

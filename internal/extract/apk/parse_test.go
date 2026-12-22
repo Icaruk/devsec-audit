@@ -36,7 +36,8 @@ I:8192
 // collected (un-auditable inventory is not collected).
 func TestCollect(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 
 	db := filepath.Join(home, "db")
 	if err := os.WriteFile(db, []byte("P:busybox\nV:1.36.1-r5\n\nP:musl\nV:1.2.4-r2\n\n"), 0o644); err != nil {
@@ -63,7 +64,8 @@ func TestCollect(t *testing.T) {
 
 func TestCollectWithoutBranch(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	db := filepath.Join(home, "db")
 	if err := os.WriteFile(db, []byte("P:busybox\nV:1.36.1-r5\n\n"), 0o644); err != nil {
 		t.Fatal(err)

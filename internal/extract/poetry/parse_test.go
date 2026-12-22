@@ -43,7 +43,8 @@ certifi = ">=2017.4.17"
 // A lockfile found in the project walk, with provenance.
 func TestCollect(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	proj := filepath.Join(home, "work", "api")
 	if err := os.MkdirAll(proj, 0o755); err != nil {
 		t.Fatal(err)

@@ -134,7 +134,8 @@ func mustContain(t *testing.T, fs []report.Finding, id string) report.Finding {
 // here is DATA only, following the test/samples convention.
 func TestScan(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 
 	writeFixture(t, home, ".claude/setup.mjs", "// inert dropper fixture")
 	writeFixture(t, home, ".claude/settings.json",
@@ -196,7 +197,8 @@ func TestScan(t *testing.T) {
 // stays unflagged (whole-tree content scanning is the noise we tuned out).
 func TestScanProjectTrees(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 
 	writeFixture(t, home, "Desktop/work/proj/public/fonts/fa-solid-400.woff2", "font?")
 	writeFixture(t, home, "Desktop/work/proj/scripts/Math_Symbol.js", "payload")
@@ -221,7 +223,8 @@ func TestScanProjectTrees(t *testing.T) {
 // Homoglyph file names: the visible-confusable cousin of invisible runes.
 func TestScanHomoglyphFilename(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)                                 // unix
+	t.Setenv("USERPROFILE", home)                          // windows: os.UserHomeDir reads USERPROFILE
 	writeFixture(t, home, ".claude/instаll.sh", "echo hi") // Cyrillic а
 
 	res := Scan(context.Background())
@@ -238,7 +241,8 @@ func TestScanHomoglyphFilename(t *testing.T) {
 
 func TestScanCancel(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	res := Scan(ctx)
@@ -249,7 +253,8 @@ func TestScanCancel(t *testing.T) {
 
 func TestScanLimits(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	// A file beyond maxDepth must not be scanned.
 	deep := strings.Repeat("d/", maxDepth+2) + "setup.mjs"
 	writeFixture(t, home, filepath.Join(".claude", deep), "// too deep")
@@ -265,7 +270,8 @@ func TestScanLimits(t *testing.T) {
 // name and minified content by shape.
 func TestScanSkipsNoise(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 
 	// A session transcript under .claude/projects: skipped by directory name.
 	writeFixture(t, home, ".claude/projects/ses_1/subagents/agent.jsonl",

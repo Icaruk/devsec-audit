@@ -44,7 +44,8 @@ func TestParseJunk(t *testing.T) {
 // the machine's own ~/.nvm must not leak into the test.
 func TestCollectRelocatedRoot(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	dir := filepath.Join(home, "nvm", "versions", "node")
 	for _, v := range []string{"v26.13.0", "v24.22.1"} {
 		if err := os.MkdirAll(filepath.Join(dir, v), 0o755); err != nil {

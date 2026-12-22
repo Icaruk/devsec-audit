@@ -22,7 +22,8 @@ func TestParse(t *testing.T) {
 
 func TestCollect(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	base := filepath.Join(home, ".sdkman", "candidates")
 	for _, cv := range []string{"java/17.0.9-tem", "java/21.0.1-tem", "gradle/8.5"} {
 		if err := os.MkdirAll(filepath.Join(base, cv), 0o755); err != nil {

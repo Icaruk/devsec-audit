@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -53,7 +54,12 @@ func writePluginJar(t *testing.T, path, id, version string) {
 
 func TestCollect(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
+	//nolint:staticcheck // the windows collector reads %APPDATA%\JetBrains; point it at the same fixture tree
+	if runtime.GOOS == "windows" {
+		t.Setenv("APPDATA", filepath.Join(home, "Library", "Application Support"))
+	}
 
 	product := filepath.Join(home, "Library", "Application Support", "JetBrains", "IntelliJIdea2024.3")
 	bundled := filepath.Join(product, "plugins", "bundled-lib-plugin", "lib")

@@ -48,7 +48,8 @@ sdks:
 
 func TestCollect(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	proj := filepath.Join(home, "work", "app")
 	if err := os.MkdirAll(proj, 0o755); err != nil {
 		t.Fatal(err)

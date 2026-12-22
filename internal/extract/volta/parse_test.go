@@ -21,7 +21,8 @@ func TestParseNoVPrefix(t *testing.T) {
 
 func TestCollectRelocatedRoot(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	t.Setenv("HOME", home)        // unix
+	t.Setenv("USERPROFILE", home) // windows: os.UserHomeDir reads USERPROFILE
 	volta := filepath.Join(home, "volta")
 	for _, v := range []string{"22.12.0", "24.22.0"} {
 		if err := os.MkdirAll(filepath.Join(volta, "tools", "image", "node", v), 0o755); err != nil {
