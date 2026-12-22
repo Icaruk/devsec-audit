@@ -62,8 +62,9 @@ Where the work runs concurrently, and where it used to not:
   cache under <usercache>/devsec-audit/epss.json (entries expire by feed
   date), best-effort like KEV; the API returns numbers as decimal
   strings, hence the rawEntry decode step.
-- EOL (internal/audit/eol): flags mise runtimes and the Go toolchain whose
-  release cycle reached end of life, per endoflife.date (per-product JSON,
+- EOL (internal/audit/eol): flags runtimes from every version manager
+  (mise, nvm, asdf, volta, fnm) and the Go toolchain whose release cycle
+  reached end of life, per endoflife.date (per-product JSON,
   cached 7 days under <usercache>/devsec-audit/eol.json). Only runtime
   identities are judged (a random npm package called "node" would be a
   false positive); the longest cycle prefix matches the version; ID is
@@ -82,6 +83,152 @@ Where the work runs concurrently, and where it used to not:
   "<addon-id>:<version>" strings; the newest stash wins, then the base
   filter, exactly like Firefox's Blocklist.sys.mjs. Cached 24h under
   <usercache>/devsec-audit/firefox-blocklist.json, best-effort like KEV.
+- Malfile (internal/audit/malfile): flags files dropped by known supply
+  chain campaigns (public IOCs only: sleepergem, hades, miasma-class paths)
+  and payloads hidden with invisible Unicode: Trojan Source bidi
+  (CVE-2021-42574), GlassWorm variation selectors, Unicode tag characters,
+  zero-width prompt injection in AI configs and skills. Walks a bounded set
+  of config/persistence roots (never whole disk), skips session transcript
+  trees and minified bundles by shape, treats emoji ZWJ/presentation as
+  benign, and escalates invisible+decoder (eval/Function/atob/
+  Buffer.from-base64) to a finding. Measured on a real dev machine: 68 raw
+  matches tuned down to 0 findings + 5 reviewable warnings; every FP class
+  (regex .exec(), lowercase function (, Buffer.concat, "evals" substring,
+  session logs full of emoji) has a regression test. Project trees join
+  through extract.WalkProjectFiles driven by ruleFileNames (the exact base
+  names rules name): fake fonts (public/fonts/fa-solid-400.woff2),
+  mathsymbol payloads and project .cursorrules/.mcp.json get their rules
+  wherever they live, while the unicode engine stays gated to the fixed
+  roots and rule-matched files — whole-tree content scanning is the noise
+  the first real scan taught us to cut. Homoglyphs (internal/scripts):
+  Latin+Cyrillic/Greek mixes in file names warn as masquerading, and an
+  MCP package name that mixes scripts is the typosquat shape — it names a
+  different package than it reads, so it is never queried and the osv
+  warning says so.
+- Node.js runtime (internal/audit/nodejs): audits installed node runtimes
+  against the project's own security-release posts — the feed OSV and GHSA
+  do not have (verified live: both reject a runtime ecosystem). 79 markdown
+  posts live in the open-source nodejs/nodejs.org repo; one GitHub contents
+  call lists them, raw CDN fetches the markdown (8 in parallel), Parse
+  takes CVE+severity from each heading, affected release lines from the
+  body (26.x/24.x/22.x) and the fixing release per line from the Downloads
+  section only (titles mention versions too — that poisoned Fixed before
+  the fixture caught it). Advisories are collapsed by CVE (highest fix
+  wins), EOL lines are always affected with no fix to point to, and the
+  feed is cached 7 days under <usercache>/devsec-audit/nodejs-advisories.
+  json, best-effort like KEV. Identity gate: name node/nodejs from a
+  runtime ecosystem (mise, nvm, asdf, homebrew) — an npm package called
+  "node" is not the runtime.
+- Runtime version managers (internal/extract/{nvm,asdf,volta,fnm} beside
+  mise): every installed runtime version is a component. No exec anywhere:
+  the managers' state IS the directory tree, read via the shared
+  extract.VersionDirLines/RuntimesFromDirLines helpers. Roots: nvm
+  ($NVM_DIR||~/.nvm/versions/node, nvm-windows %APPDATA%\nvm directly),
+  asdf ($ASDF_DATA_DIR||~/.asdf/installs/<plugin>/<version>, all plugins,
+  not just node), volta ($VOLTA_HOME||~/.volta/tools/image/node — version
+  dirs WITHOUT a v prefix, %LOCALAPPDATA%\Volta on Windows), fnm
+  ($FNM_DIR + per-OS data homes + ~/.fnm, node-versions/v<ver>). Layouts
+  verified against documented real installs; nvm's fixture is the real
+  listing of the reference machine. Audit-side identity gates on
+  sbom.RuntimeEcosystems, never on ecosystem "go" (269 modules live there;
+  the Go toolchain keeps its own stdlib case in eol). The eol fetch used to
+  key cycles by the component-name map key ("node") while lookups asked for
+  the product ("nodejs"): node EOL silently never fired — fetch keys by
+  product value now and cachedFrom rejects incomplete caches.
+- MCP config collector (internal/extract/mcp): every AI tool's MCP config
+  in one collector — ~/.claude.json (mcpServers), claude_desktop_config.json,
+  VS Code User/mcp.json (servers), opencode.json (mcp, command as array),
+  codex config.toml ([mcp_servers.X], mini-TOML: single-line arrays only,
+  which is all codex writes; the real fixture has quoted-key hooks tables
+  the parser must skip). A PINNED npx/uvx server becomes a real npm/pypi
+  package: OSV audits it with zero new code and normalize dedups it against
+  lockfiles (sqz dedups across claude.json and codex on the reference
+  machine). Remote urls, docker images, local binaries and UNPINNED
+  packages land on ecosystem "mcp" (generic purl): osv skips them with a
+  "no vulnerability feed" warning instead of silence — configured and
+  visible, honestly not audited. Auditing an unpinned package would mean
+  guessing its version; a registry resolver is the upgrade path. JSON is
+  unmarshaled in two phases so the tool's own state in the same file never
+  breaks MCP extraction. Project-scope .mcp.json files ride
+  extract.WalkLockfiles: on the reference machine they surfaced FIVE
+  plugin-shipped servers (~/.claude/plugins/marketplaces/*/external_
+  plugins/*/.mcp.json) that ~/.claude.json alone never showed.
+- Yarn (internal/extract/yarn): project dependencies from every yarn.lock
+  under the home via the shared extract.WalkLockfiles (skip-list bounded:
+  caches, OS trees, media). One parser covers classic AND Berry — they
+  share the spec-header + version-line shape, only the version dialect
+  differs (`version "x"` vs `version: x`); classic quotes specs only when
+  scoped or multiple; Berry's __metadata is skipped; multiple ranges of
+  one package resolve to ONE component. Emitted on the npm ecosystem:
+  real purls, OSV audits with zero new code, normalize dedups against
+  npm/pnpm/bun. WalkLockfiles skips ~/.bun: bun's install cache carries a
+  yarn.lock per cached tarball, which once produced 960 phantom components
+  and 233 CVE findings about nothing runnable.
+- Homebrew (internal/extract/homebrew + internal/audit/homebrew): brew
+  list --json --versions (Homebrew 4: plain --json=v2 is "needless", bare
+  --json demands --versions) for formulae and casks; casks key on "token"
+  and carry junk after the version's comma, revisions ride "_n" — both
+  cleaned before comparing. Currency is the audit: no CVE feed exists for
+  brew, so the source checks each package against formulae.brew.sh
+  (per-formula/cask JSON, 8 in parallel, cached 7 days) and flags
+  installed-behind-current as BREW-OUTDATED-<name> with the upgrade as the
+  fix. Verified against ground truth on the reference machine: brew
+  outdated reports 0 and so does the source; casks the API genuinely does
+  not know (doppler, fresh) get not-found warnings, an unreachable API
+  gets one blind warning. internal/version holds the shared dotted-numeric
+  compare (nodejs refactored onto it).
+- Maven/Gradle (internal/extract/{maven,gradle}): JVM artifacts with no
+  exec and no tool binaries. Maven walks ~/.m2/repository for
+  <artifact>-<version>.pom.properties (SUFFIX walk: maven prefixes the
+  file names; an exact-name walk finds nothing — a test caught it), gated
+  to /.m2/ because jars all over the disk embed pom.properties for other
+  software's deps; the fixture is the real file inside
+  commons-io-2.15.1.jar from Maven Central. Gradle reads the module cache
+  (files-2.1/<group-with-dots>/<artifact>/<version> — the group is ONE
+  dotted directory, unlike m2's nested slashes; a test caught that too)
+  and every project gradle.lockfile ("group:artifact:version=confs").
+  BOTH emit the maven ecosystem on purpose: a JVM artifact's purl is
+  pkg:maven/group/artifact@version, which OSV answers; purlType's
+  "gradle" mapping would produce un-queryable pkg:gradle purls, and
+  normalize dedups m2-installed and gradle-cached coordinates.
+- Six small collectors (internal/extract/{apk,rpm,poetry,pub,rustup,sdkman}):
+  apk parses /lib/apk/db/installed (plain text, no binary) and stamps the
+  namespace "alpine:v<VERSION_ID>" — Alpine's OSV records are keyed by
+  the vbranch, and purl queries translate to a bare "alpine" namespace
+  that matches NOTHING (verified live: ecosystem+namespace answers,
+  every purl form is empty; the osv source carries an apk special-case
+  like vscode's). No vbranch, no collection: un-auditable. rpm runs
+  rpm -qa --queryformat NAME\tEVR and maps /etc/os-release ids to the
+  OSV purl slugs verified against the API (rocky-linux, almalinux,
+  redhat, suse, opensuse — "rocky" plain does not answer, "almalinux"
+  does); fedora and friends yield nothing, no feed. poetry.lock rides
+  WalkLockfiles with a [[package]] mini-TOML (emits poetry→pypi purls,
+  dedup against pip/uv). pubspec.lock emits the pub ecosystem (purl type
+  pub, OSV indexes Pub; sdk-sourced packages like flutter carry
+  placeholder versions and are skipped). rustup toolchains
+  (~/.rustup/toolchains, channels like "stable" skipped: a moving
+  target cannot match a feed) and sdkman candidates
+  (~/.sdkman/candidates/<tool>/<version>) feed the EOL source via
+  sbom.RuntimeEcosystems and products: rust, java→eclipse-temurin,
+  maven→apache-maven, gradle, kotlin.
+- JetBrains IDE plugins (internal/extract/jetbrains +
+  internal/audit/jetbrains): every product dir under JetBrains app data
+  (IntelliJIdea2024.3, AndroidStudio... — product dirs carry a year) holds
+  plugins/<name>/lib/*.jar; the jar carrying META-INF/plugin.xml is the
+  descriptor (smallest jar first — bundled libraries dwarf it), read with
+  archive/zip + encoding/xml, no exec. The Marketplace id (xml id) and
+  version become the component. Currency is the audit, like homebrew:
+  the marketplace's update-check endpoint (plugins/list?pluginId=<xmlId>,
+  the one IDEs themselves use — the JSON api needs the NUMERIC id the
+  disk never has) answers a full history whose FIRST <version> is the
+  current release; the reader stops at the first match instead of
+  buffering hundreds of KB. Cached 7 days; unpublished plugins and an
+  unreachable marketplace warn, never silence. cursor and windsurf are
+  NOT stubs: their extensions flow through the vscode collector (the VS
+  Code family shares the extension layout, the .cursor/.windsurf dirs
+  and the Marketplace id identity — see vscode dirs). zed stays a stub:
+  its registry ids do not map to the VSCode ecosystem and its layout
+  has no fixture source yet.
 - Repo identities that cannot be checked produce WARNINGS, not findings:
   audit.Result{Findings, Warnings}, Report.Warnings. VS Code extensions
   warn when no repository is declared, it is outside GitHub, or GitHub
@@ -95,6 +242,40 @@ GET per advisory. Verified.
 
 Measured: Windows host 801 components 10.1s (was 32s for 647); test container
 365 components 8.5s (was 13.8s).
+
+## Silent-failure contract
+
+Three silent failures surfaced within two days of real-machine scanning:
+the Go stdlib package was collected after the errgroup context died (never
+reached the SBOM), EOL cycles were keyed by the component-name map key
+("node") while lookups asked for the product ("nodejs"), and the eol tests
+talked to the REAL endoflife.date through an httptest.Server.Client() for
+years — fixtures unused, assertions passing on live-data luck. Same root
+cause everywhere: best-effort sources make a broken pipeline and a clean
+machine indistinguishable. The contract:
+
+- Every audit source ships ONE end-to-end test: canned SBOM in, expected
+  finding out, feed served from testdata or a local server. Parser unit
+  tests do not catch key mismatches, identity gates or plumbing.
+- A blind source WARNS instead of staying silent: components in its scope
+  but feed unreachable or product data missing (eol and nodejs do;
+  enrichment-only sources like KEV/EPSS may stay silent, they add flags).
+  "0 findings" must mean "we checked and it is clean", never "we could
+  not look".
+- httptest.Server.Client() does NOT rewrite request URLs. Any test whose
+  code builds absolute URLs must make those URLs package vars and point
+  them at the test server, or the test silently exercises the live
+  service (recordsBase, postsURL and postBase are vars for exactly this).
+- Tests that touch caches or the user config dir redirect HOME (and
+  XDG_CACHE_HOME) first: fetch code writes whatever the test server
+  serves into the real cache otherwise.
+- "Verified live" claims live in tests, not comments. The go collector
+  comment said "verified live: ~90 entries for 1.21" while the stdlib
+  component never reached the SBOM: the query was verified, the wiring
+  was not.
+- Caches carry their own shape: cachedFrom rejects a cache missing any
+  current product, so a stale or shape-changed cache self-heals into a
+  fresh fetch instead of shadowing it.
 
 ## Audit cache
 
