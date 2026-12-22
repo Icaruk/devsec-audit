@@ -15,7 +15,7 @@ cache:
 extract:
   # Every ecosystem the scanner knows: collectors + reserved ids. Delete the
   # ones you don't want; an empty list gathers everything.
-  ecosystems: [apk, asdf, browsers, bun, cargo, choco, composer, conda, cursor, dotnet, dpkg, flatpak, gem, go, gradle, homebrew, jetbrains, maven, mcp, mise, npm, nvm, pacman, pip, pnpm, poetry, rpm, rustup, scoop, sdkman, snap, swift, uv, vscode, windsurf, winget, yarn, zed]
+  ecosystems: [apk, asdf, browsers, bun, cargo, composer, dotnet, dpkg, fnm, gem, go, gradle, homebrew, jetbrains, maven, mcp, mise, npm, nvm, pip, pnpm, poetry, pub, rpm, rustup, scoop, sdkman, swift, uv, volta, vscode, winget, yarn, zed]
 
 pipeline:
   # Run all configured sources in parallel inside one step. Omitting
@@ -23,11 +23,15 @@ pipeline:
   #   osv     OSV.dev (GHSA, malicious packages, distro trackers, ...)
   #   mozilla Firefox-family add-on blocklist
   #   eol     endoflife.date: runtimes past their end-of-life date
+  #   malfile malicious files (campaign IOCs) + invisible Unicode payloads
+  #   nodejs Node.js runtime CVEs from the project's security releases
+  #   homebrew brew currency via formulae.brew.sh (no CVE feed exists)
+  #   jetbrains IDE plugin currency via the JetBrains marketplace
   # github/nvd exist as registered stubs (duplicates of OSV data) and are
   # intentionally not enabled by default.
   - type: audit
     params:
-      sources: [osv, mozilla, eol]
+      sources: [osv, mozilla, eol, malfile, nodejs, homebrew, jetbrains]
 
   # Run several exports concurrently (errgroup).
   # - type: parallel
