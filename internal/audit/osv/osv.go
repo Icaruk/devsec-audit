@@ -239,8 +239,11 @@ func (s Source) Audit(ctx context.Context, bom *sbom.SBOM) (audit.Result, error)
 		// for them under the "VSCode" ecosystem, keyed by the Marketplace
 		// id (publisher.name), which is exactly this component's Name.
 		// MCP servers on the generic purl are remote urls, docker images,
-		// local binaries, unpinned or homoglyph-named packages: they get a
-		// warning, not silence (the silent-failure contract).
+		// local binaries, homoglyph-named or unresolvable packages: they
+		// get a warning, not silence (the silent-failure contract).
+		// Unpinned npm/pypi packages are resolved at collect time (the mcp
+		// resolver) and audited as real packages, so they no longer land
+		// here.
 		// ponytail: findings filed against the source REPO (GIT ranges,
 		// keyed by tag commit) stay invisible here; that identity needs
 		// repo tag + commit lookups, pattern in Icaruk/safe-extension-updater.
