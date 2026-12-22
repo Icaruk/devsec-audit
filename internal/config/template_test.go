@@ -122,7 +122,13 @@ func TestCreateDefault(t *testing.T) {
 	if _, err := Load(path); err != nil {
 		t.Errorf("what it wrote does not load: %v", err)
 	}
-	got, err := os.ReadFile(filepath.Join(dir, "devsec-audit", "config.schema.json"))
+	// os.UserConfigDir() must be resolved AFTER the env redirect: on darwin it
+	// is $HOME/Library/Application Support, on Windows %APPDATA%.
+	cfgDir, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(cfgDir, "devsec-audit", "config.schema.json"))
 	if err != nil || string(got) != string(schema) {
 		t.Errorf("schema sibling missing or different: %v", err)
 	}
