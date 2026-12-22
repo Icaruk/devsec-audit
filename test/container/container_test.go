@@ -101,6 +101,7 @@ func TestContainerScan(t *testing.T) {
 		"pkg:npm/minimist@0.2.1",
 		"pkg:npm/tar@4.4.8",
 		"pkg:npm/typescript@5.4.5",
+		"pkg:npm/art-template@4.13.4", // compromised-packages feed fixture
 		"pkg:npm/evil-pkg@1.0.0", // inert postinstall fixture
 		"pkg:cargo/dsa-hello@0.1.0",
 		"pkg:pypi/Django@2.2", // pip3 install django==2.2.0
@@ -112,6 +113,7 @@ func TestContainerScan(t *testing.T) {
 		"pkg:golang/github.com/spf13/cobra-cli@1.3.0",
 		"pkg:generic/evilcorp.stealer@1.0.0", // fake vscode extension
 		"pkg:generic/microsoft.example@1.0.0",
+		"pkg:swift/github.com/apple/swift-nio@2.62.0", // Package.resolved fixture
 	} {
 		if !purls[want] {
 			t.Errorf("missing component %s", want)
@@ -170,6 +172,8 @@ func TestContainerScan(t *testing.T) {
 		"pkg:pypi/Django@2.2":                             "GHSA-2gwj-7jmv-h26r",
 		"pkg:golang/golang.org/x/text@0.3.0":          "GO-2020-0015",
 		"pkg:golang/github.com/spf13/cobra-cli@1.3.0": "", // no known advisory
+		"pkg:swift/github.com/apple/swift-nio@2.62.0": "GHSA-cq87-8r7h-962v",
+		"pkg:npm/art-template@4.13.4":                 "COMPROMISED-npm-art-template",
 	} {
 		if id == "" {
 			continue

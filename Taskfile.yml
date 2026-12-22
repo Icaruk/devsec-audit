@@ -13,6 +13,9 @@ vars:
   # Target OS for build/package/run. Defaults to the host OS, and is overridden
   # by `wails3 build GOOS=...` (or the GOOS env var) for cross-compilation.
   GOOS: '{{.GOOS | default OS}}'
+  # Without this, `task cli` built an extensionless binary while `task scan`
+  # ran the STALE devsec-audit-cli.exe from an earlier build.
+  EXE: '{{if eq OS "windows"}}.exe{{end}}'
   IMAGE: 'devsec-audit-test'
   CTR: 'devsec-audit-test'
 
@@ -120,7 +123,7 @@ tasks:
   test:host:
     desc: Windows-only host tests - runs the real winget and scoop collectors (read-only)
     cmds:
-      - go test -tags hosttest ./internal/extract/winget ./internal/extract/scoop -count=1 -v
+      - go test -tags hosttest ./internal/extract/winget ./internal/extract/scoop ./internal/extract/apps -count=1 -v
 
   package:
     desc: Package for the current platform (installer / bundle)

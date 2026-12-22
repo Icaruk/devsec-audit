@@ -56,11 +56,17 @@ RUN bun add -g lodash@4.17.20 minimist@0.2.1
 RUN pip3 install --break-system-packages django==2.2.0 urllib3==1.24.1
 RUN uv tool install django==2.2.0
 RUN gem install rack -v 1.6.11
+# Shai-Hulud compromised release that was never delisted: exercises the
+# compromised-packages source end to end (cmd/iocsync feed).
+RUN npm install -g art-template@4.13.4
 
 # --- Suspicious fixtures (inert data, for future detectors) ---
 COPY test/samples/vscode /root/.vscode/extensions
 COPY test/samples/npm-evil /src/npm-evil
 RUN npm install -g /src/npm-evil
+
+# --- Swift Package Manager lockfile: swift-nio@2.62.0 is vulnerable ---
+COPY test/samples/swift /root/work/app
 
 # --- Build the CLI (no GUI deps) ---
 COPY . /src
