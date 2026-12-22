@@ -31,7 +31,8 @@ func (collector) Collect(ctx context.Context) ([]extract.Package, error) {
 		// pom.properties files are also embedded inside jars all over the
 		// disk; those describe other software's dependencies, not
 		// artifacts installed on this machine.
-		if !strings.Contains(path, "/.m2/") {
+		sep := string(os.PathSeparator) // windows paths carry \, not /
+		if !strings.Contains(path, sep+".m2"+sep) {
 			continue
 		}
 		b, err := os.ReadFile(path)
