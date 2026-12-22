@@ -1,0 +1,13 @@
+[mcp_servers.sqz]
+command = "sqz-mcp"
+args = ["--transport", "stdio"]
+
+[hooks.state."/Users/user/.codex/hooks.json:session_start:0:0"]
+trusted_hash = "sha256:4edabe637f4f775117f3b20fd29babcd10b3dbd509199c96e99db7ac4a0bf157"
+
+[hooks.state."/Users/user/.codex/hooks.json:session_start:1:0"]
+trusted_hash = "sha256:f1c13689b87d48bebdb9f02a0a493dce68e1bd10b8643f1b0578324b1b6d5073"
+
+[hooks.state."/Users/user/.codex/hooks.json:session_start:2:0"]
+trusted_hash = "sha256:7053361349766c241b03d5a711fb189476d0b1c90dae4f535244410d213bed6f"
+
