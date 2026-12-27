@@ -67,13 +67,15 @@ was scoped with the project rule: **inventory only what can be audited**
 
 ## Verification
 
-- [x] **`task test:container`** — passed on Linux with everything new
-      (380 components, 422 findings), now with a swift fixture asserted
-      end to end (component + GHSA finding). Two Windows-only unit-test
-      bugs it surfaced were fixed: `HOME` is not `os.UserHomeDir()` on
-      Windows (USERPROFILE), tests now set both.
-- [x] **`task test:host`** on Windows — winget 249 packages / scoop 2,
-      both pass.
+- [x] **`task test:container`** — passed on Linux with everything new,
+      now with two fixtures asserted end to end: swift-nio@2.62.0 (its
+      GHSA) and a never-delisted Shai-Hulud release (art-template@4.13.4,
+      COMPROMISED-npm-art-template). Two Windows-only unit-test bugs it
+      surfaced were fixed: `HOME` is not `os.UserHomeDir()` on Windows
+      (USERPROFILE), tests now set both.
+- [x] **`task test:host`** on Windows — real winget, scoop and the apps
+      registry, all pass (counts drift per machine state; only
+      well-formed output is asserted).
 - [ ] **launchd scheduling** — the agent runs are manual `one_time`:
       without cadence nothing detects what is installed between runs.
 
