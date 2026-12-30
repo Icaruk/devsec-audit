@@ -25,7 +25,11 @@ import (
 	"github.com/devsec-audit/devsec-audit/internal/sbom"
 )
 
-const recordsBase = "https://endoflife.date/api"
+// recordsBase is a var, not a const, so tests can point it at a local
+// server: an httptest.Client does NOT rewrite request URLs, and the tests
+// silently talked to the real endoflife.date for years, fixtures unused
+// and assertions passing on live-data luck.
+var recordsBase = "https://endoflife.date/api"
 
 // DefaultTTL: cycles move monthly at most; a week is safe.
 const DefaultTTL = 7 * 24 * time.Hour
@@ -43,9 +47,13 @@ func (Source) Name() string { return "eol" }
 // products maps component names we can vouch for (runtimes, not random
 // packages that happen to share a name) to their endoflife.date product.
 var products = map[string]string{
-	"node": "nodejs", "python": "python", "go": "golang", "golang": "golang",
-	"ruby": "ruby", "php": "php", "erlang": "erlang", "terraform": "terraform",
-	"deno": "deno", "bun": "bun", "dotnet": "dotnet", "mariadb": "mariadb",
+	"node": "nodejs", "nodejs": "nodejs", "python": "python", "go": "golang",
+	"golang": "golang", "ruby": "ruby", "php": "php", "erlang": "erlang",
+	"terraform": "terraform", "deno": "deno", "bun": "bun", "dotnet": "dotnet",
+	"mariadb": "mariadb",
+	// version-manager runtimes: rustup toolchains and sdkman candidates
+	"rust": "rust", "java": "eclipse-temurin", "maven": "apache-maven",
+	"gradle": "gradle", "kotlin": "kotlin",
 }
 
 // cycle is one release line of a product: "1.27", "26", "3.12"...
@@ -62,13 +70,21 @@ type cached struct {
 }
 
 // Audit reports one finding per runtime component whose cycle is EOL.
+// The identity gate is sbom.RuntimeEcosystems: runtime components now come
+// from mise, nvm, asdf, volta and fnm alike. The Go toolchain keeps its
+// own case: its ecosystem is "go" (269 modules also live there), and its
+// identity is the name, "stdlib".
+//
+// A source that is blind warns instead of staying silent: runtimes are in
+// scope but their product data could not be loaded. "0 findings" must mean
+// "we checked and it is clean", never "we could not look" — that
+// distinction is what would have exposed the node EOL bug on day one.
 func (s Source) Audit(ctx context.Context, bom *sbom.SBOM) (audit.Result, error) {
 	var comps []sbom.Component
 	for _, c := range bom.Components {
-		switch {
-		case c.Ecosystem == "mise" && products[c.Name] != "":
+		if sbom.RuntimeEcosystems[c.Ecosystem] && products[c.Name] != "" {
 			comps = append(comps, c)
-		case c.Ecosystem == "go" && c.Name == "stdlib":
+		} else if c.Ecosystem == "go" && c.Name == "stdlib" {
 			comps = append(comps, c)
 		}
 	}
@@ -77,16 +93,27 @@ func (s Source) Audit(ctx context.Context, bom *sbom.SBOM) (audit.Result, error)
 	}
 	state, err := s.fetch(ctx, s.Client)
 	if err != nil {
-		// Best-effort: no tracker, no findings, no scan failure.
-		return audit.Result{}, nil
+		return audit.Result{Warnings: []report.Warning{{
+			Component: "eol",
+			Reason:    "endoflife.date unreachable: runtime EOL was not judged for this scan",
+		}}}, nil
 	}
 
 	var fs []report.Finding
+	var ws []report.Warning
 	seen := map[string]bool{}
+	warned := map[string]bool{}
 	for _, c := range comps {
 		product := products[c.Name]
 		if product == "" && c.Name == "stdlib" {
 			product = "golang"
+		}
+		if len(state.Products[product]) == 0 && !warned[product] {
+			warned[product] = true
+			ws = append(ws, report.Warning{
+				Component: product,
+				Reason:    "no EOL cycle data for this product: runtimes not judged",
+			})
 		}
 		eolDate, eold := eolDateFor(state.Products[product], c.Version)
 		if !eold {
@@ -109,7 +136,7 @@ func (s Source) Audit(ctx context.Context, bom *sbom.SBOM) (audit.Result, error)
 			References: []string{"https://endoflife.date/" + product},
 		})
 	}
-	return audit.Result{Findings: fs}, nil
+	return audit.Result{Findings: fs, Warnings: ws}, nil
 }
 
 // eolDateFor finds the release line a version belongs to (longest cycle
@@ -128,6 +155,24 @@ func eolDateFor(cycles []cycle, version string) (string, bool) {
 	return eol, best >= 0 && eol != ""
 }
 
+// productsList returns the distinct endoflife.date products (the map's
+// VALUES: node -> nodejs). fetch and the cache completeness check must use
+// these, never the component-name keys: the source stored cycles under
+// "node" for years while the lookup asked for "nodejs", and node EOL
+// silently never fired (go/golang only worked because key == value).
+func productsList() []string {
+	seen := map[string]bool{}
+	var list []string
+	for _, p := range products {
+		if !seen[p] {
+			seen[p] = true
+			list = append(list, p)
+		}
+	}
+	sort.Strings(list)
+	return list
+}
+
 // fetch loads the cycle lists for every known product, cached 7 days.
 func (s Source) fetch(ctx context.Context, client *http.Client) (*cached, error) {
 	if client == nil {
@@ -138,11 +183,7 @@ func (s Source) fetch(ctx context.Context, client *http.Client) (*cached, error)
 			return bl, nil
 		}
 	}
-	keys := make([]string, 0, len(products))
-	for p := range products {
-		keys = append(keys, p)
-	}
-	sort.Strings(keys)
+	keys := productsList()
 	state := &cached{FetchedAt: time.Now().UTC(), Products: map[string][]cycle{}}
 	for _, p := range keys {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, recordsBase+"/"+p+".json", nil)
@@ -182,6 +223,13 @@ func cachedFrom(path string) *cached {
 	var state cached
 	if json.Unmarshal(b, &state) != nil || time.Since(state.FetchedAt) > DefaultTTL {
 		return nil
+	}
+	// Completeness: a cache written before a product was added must not
+	// shadow a fresh fetch that would cover it.
+	for _, p := range productsList() {
+		if _, ok := state.Products[p]; !ok {
+			return nil
+		}
 	}
 	return &state
 }

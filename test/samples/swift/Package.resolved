@@ -1,0 +1,33 @@
+{
+  "originHash" : "d3d89b817528c43d360333bc016af7f8023570880d067f1219e4a3cffa30eba4",
+  "pins" : [
+    {
+      "identity" : "swift-nio",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-nio.git",
+      "state" : {
+        "revision" : "0000000000000000000000000000000000000000",
+        "version" : "2.62.0"
+      }
+    },
+    {
+      "identity" : "combine-schedulers",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/pointfreeco/combine-schedulers.git",
+      "state" : {
+        "revision" : "dcccb979a2183b8df3334237e3dc1ae2b4116a86",
+        "version" : "1.2.0"
+      }
+    },
+    {
+      "identity" : "branch-pin",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/example/branch-pin.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "1111111111111111111111111111111111111111"
+      }
+    }
+  ],
+  "version" : 3
+}

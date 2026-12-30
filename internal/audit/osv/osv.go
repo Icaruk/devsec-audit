@@ -238,10 +238,19 @@ func (s Source) Audit(ctx context.Context, bom *sbom.SBOM) (audit.Result, error)
 		// are the exception: OSV files OpenSSF malicious-package entries
 		// for them under the "VSCode" ecosystem, keyed by the Marketplace
 		// id (publisher.name), which is exactly this component's Name.
+		// MCP servers on the generic purl are remote urls, docker images,
+		// local binaries, homoglyph-named or unresolvable packages: they
+		// get a warning, not silence (the silent-failure contract).
+		// Unpinned npm/pypi packages are resolved at collect time (the mcp
+		// resolver) and audited as real packages, so they no longer land
+		// here.
 		// ponytail: findings filed against the source REPO (GIT ranges,
 		// keyed by tag commit) stay invisible here; that identity needs
 		// repo tag + commit lookups, pattern in Icaruk/safe-extension-updater.
 		if strings.HasPrefix(c.PURL, "pkg:generic/") && c.Ecosystem != "vscode" {
+			if c.Ecosystem == "mcp" {
+				warn(c, "MCP server with no vulnerability feed (remote url, docker image, local binary, unpinned or homoglyph-named package): configured but not audited — "+strings.Join(c.Sources, "; "))
+			}
 			continue
 		}
 		// Endpoint-scoped key: a fake server in a test must never read the
@@ -297,6 +306,15 @@ func (s Source) query(ctx context.Context, client *http.Client, endpoint string,
 	} else if c.Ecosystem == "vscode" {
 		payload = map[string]any{
 			"package": map[string]string{"name": c.Name, "ecosystem": "VSCode"},
+			"version": c.Version,
+		}
+	} else if c.Ecosystem == "apk" {
+		// Alpine records are keyed by the vbranch in the namespace
+		// ("alpine:v3.19"): a purl query translates to a bare "alpine"
+		// namespace and misses everything (verified live). The component
+		// carries the branch in its namespace already.
+		payload = map[string]any{
+			"package": map[string]string{"ecosystem": "Alpine", "namespace": c.Namespace, "name": c.Name},
 			"version": c.Version,
 		}
 	}
